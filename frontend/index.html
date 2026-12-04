@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CloudTracker</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: .5rem; margin-bottom: 1.5rem; }
+    input, select, button { padding: .5rem; font-size: 1rem; }
+    input { flex: 1; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .5rem; border-bottom: 1px solid #ccc; }
+    .RUNNING { color: #0a7d2c; font-weight: 600; }
+    .STOPPED { color: #b00020; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>CloudTracker</h1>
+  <p>Track simulated cloud instances.</p>
+  <form id="form">
+    <input id="name" placeholder="Instance name" required>
+    <select id="region">
+      <option>ap-south-1</option>
+      <option>us-east-1</option>
+      <option>eu-west-1</option>
+    </select>
+    <button type="submit">Add</button>
+  </form>
+  <table>
+    <thead><tr><th>Name</th><th>Region</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <script>
+    const api = '/api/instances';
+
+    async function load() {
+      const res = await fetch(api);
+      const data = await res.json();
+      const rows = document.getElementById('rows');
+      rows.innerHTML = '';
+      data.forEach(i => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i.name}</td><td>${i.region}</td>
+          <td class="${i.status}">${i.status}</td>
+          <td><button data-t="${i.id}">${i.status === 'RUNNING' ? 'Stop' : 'Start'}</button>
+              <button data-d="${i.id}">Delete</button></td>`;
+        rows.appendChild(tr);
+      });
+    }
+
+    document.getElementById('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      await fetch(api, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: document.getElementById('name').value,
+          region: document.getElementById('region').value
+        })
+      });
+      document.getElementById('name').value = '';
+      load();
+    });
+
+    document.getElementById('rows').addEventListener('click', async e => {
+      if (e.target.dataset.t) await fetch(`${api}/${e.target.dataset.t}/toggle`, { method: 'PUT' });
+      if (e.target.dataset.d) await fetch(`${api}/${e.target.dataset.d}`, { method: 'DELETE' });
+      load();
+    });
+
+    load();
+  </script>
+</body>
+</html>
